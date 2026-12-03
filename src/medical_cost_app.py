@@ -89,8 +89,44 @@ def feature_predict(bundle, profile):
     print(f"  ※ 모델: {bundle['model_name']}, 평가 데이터 R² {bundle['test_r2']:.2f}")
 
 
+# ----- 기능 2: 금연·감량 절감 시뮬레이션 -----
+def feature_simulate(bundle, profile):
+    model = bundle["model"]
+    now = predict(model, profile)
+    print("\n[기능 2] 금연·감량 시 의료비 절감 시뮬레이션")
+    print(f"  현재 예상 연간 의료비: ${now:,.0f} (약 {won(now)})")
+
+    target_bmi = 24.9  # 정상 BMI 상한
+    target_weight = target_bmi * (profile["height"] / 100) ** 2
+    scenarios = []
+    if profile["smoker"] == "yes":
+        scenarios.append(("금연", {"smoker": "no"}))
+    if profile["bmi"] > target_bmi:
+        lose = profile["weight"] - target_weight
+        scenarios.append((f"정상 체중까지 {lose:.1f}kg 감량", {"bmi": target_bmi}))
+        if profile["smoker"] == "yes":
+            scenarios.append(("금연 + 감량", {"smoker": "no", "bmi": target_bmi}))
+    if not scenarios:
+        print("  비흡연에 정상 체중이라 시뮬레이션할 생활습관 개선 항목이 없어요. 지금처럼 유지하세요!")
+        return
+
+    for name, change in scenarios:
+        after = predict(model, profile, **change)
+        saved = now - after
+        rate = saved / now * 100 if now else 0
+        print(f"  - {name} → ${after:,.0f}  (연 {won(saved)} 절감, {rate:.0f}%)")
+
+    if profile["bmi"] > target_bmi:
+        extra = read_number("  직접 감량해 볼 몸무게 (kg, 0~50, 건너뛰려면 0): ", 0, 50)
+        if extra > 0:
+            new_bmi = calc_bmi(profile["height"], profile["weight"] - extra)
+            after = predict(model, profile, bmi=new_bmi)
+            print(f"  - {extra:.1f}kg 감량 (BMI {new_bmi:.1f}) → ${after:,.0f}  (연 {won(now - after)} 절감)")
+
+
 MENU = [
     ("1", "연간 의료비 예측", feature_predict),
+    ("2", "금연·감량 절감 시뮬레이션", feature_simulate),
 ]
 
 
