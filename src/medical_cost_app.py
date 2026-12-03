@@ -124,9 +124,34 @@ def feature_simulate(bundle, profile):
             print(f"  - {extra:.1f}kg 감량 (BMI {new_bmi:.1f}) → ${after:,.0f}  (연 {won(now - after)} 절감)")
 
 
+# ----- 기능 3: 또래 비교 + 월 적립액 계산 -----
+def feature_compare(bundle, profile):
+    cost = predict(bundle["model"], profile)
+    ref = bundle["reference"]
+    peers = ref[(ref["sex"] == profile["sex"]) & ((ref["age"] - profile["age"]).abs() <= 5)]
+    sex_name = "남성" if profile["sex"] == "male" else "여성"
+    print("\n[기능 3] 또래 비교 + 월 적립액 계산")
+    print(f"  비교 집단: {profile['age'] - 5}~{profile['age'] + 5}세 {sex_name} {len(peers)}명 (학습 데이터)")
+    peer_mean = peers["charges"].mean()
+    rank = (peers["charges"] < cost).mean() * 100
+    print(f"  또래 평균 의료비: ${peer_mean:,.0f} (약 {won(peer_mean)})")
+    print(f"  나의 예상 의료비: ${cost:,.0f} (약 {won(cost)})")
+    diff = cost - peer_mean
+    status = "많은" if diff > 0 else "적은"
+    print(f"  → 또래 평균보다 ${abs(diff):,.0f} {status} 편이며, 또래의 {rank:.0f}%가 나보다 의료비가 적습니다.")
+
+    years = read_number("  의료비를 대비해 모을 기간 (년, 1~30): ", 1, 30, integer=True)
+    buffer = read_choice("  여유 비율 (1=10%, 2=20%, 3=30%): ", {"1": 0.1, "2": 0.2, "3": 0.3})
+    total = cost * years * (1 + buffer)
+    monthly = total / (years * 12)
+    print(f"  {years}년 동안 필요한 의료비(여유 {buffer:.0%} 포함): 약 {won(total)}")
+    print(f"  → 매달 약 {won(monthly)}씩 적립하면 됩니다.")
+
+
 MENU = [
     ("1", "연간 의료비 예측", feature_predict),
     ("2", "금연·감량 절감 시뮬레이션", feature_simulate),
+    ("3", "또래 비교 + 월 적립액 계산", feature_compare),
 ]
 
 
