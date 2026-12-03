@@ -10,7 +10,7 @@ import joblib
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LinearRegression, Ridge
-from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+from sklearn.ensemble import GradientBoostingRegressor, IsolationForest, RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.model_selection import GridSearchCV, KFold, cross_val_score, train_test_split
 from sklearn.pipeline import Pipeline
@@ -46,6 +46,14 @@ def explore(df):
     print(f"  흡연자 중 비만 아님    : ${smokers[~obese]['charges'].mean():,.0f}")
     corr = df[["age", "bmi", "children", "charges"]].corr()["charges"].drop("charges")
     print("  의료비와의 상관계수: " + ", ".join(f"{k} {v:.2f}" for k, v in corr.items()))
+
+    # 이상치 점검(9장 이상탐지): Isolation Forest로 상위 2% 특이 데이터를 찾아 확인한다.
+    check = pd.get_dummies(df[["age", "bmi", "children", "smoker", "charges"]], drop_first=True)
+    iso = IsolationForest(contamination=0.02, random_state=RANDOM_STATE).fit(check)
+    outliers = df[iso.predict(check) == -1]
+    print(f"  이상치 후보 {len(outliers)}명: 흡연자 {int((outliers['smoker'] == 'yes').sum())}명, "
+          f"평균 BMI {outliers['bmi'].mean():.1f}, 평균 의료비 ${outliers['charges'].mean():,.0f}")
+    print("  → 입력 오류가 아니라 '흡연 + 고도비만' 같은 실제 고위험군이므로 제거하지 않고 학습에 사용")
 
 
 def build_pipeline(regressor):
