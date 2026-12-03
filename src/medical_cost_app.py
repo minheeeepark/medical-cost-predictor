@@ -107,7 +107,7 @@ def feature_simulate(bundle, profile):
         if profile["smoker"] == "yes":
             scenarios.append(("금연 + 감량", {"smoker": "no", "bmi": target_bmi}))
     if not scenarios:
-        print("  비흡연에 정상 체중이라 시뮬레이션할 생활습관 개선 항목이 없어요. 지금처럼 유지하세요!")
+        print("  현재 입력 조건에 적용할 금연·감량 시나리오가 없습니다.")
         return
 
     for name, change in scenarios:
@@ -131,7 +131,7 @@ def feature_compare(bundle, profile):
     peers = ref[(ref["sex"] == profile["sex"]) & ((ref["age"] - profile["age"]).abs() <= 5)]
     sex_name = "남성" if profile["sex"] == "male" else "여성"
     print("\n[기능 3] 또래 비교 + 월 적립액 계산")
-    print(f"  비교 집단: {profile['age'] - 5}~{profile['age'] + 5}세 {sex_name} {len(peers)}명 (학습 데이터)")
+    print(f"  비교 집단: {profile['age'] - 5}~{profile['age'] + 5}세 {sex_name} {len(peers)}명 (중복 제거 후 전체 데이터)")
     peer_mean = peers["charges"].mean()
     rank = (peers["charges"] < cost).mean() * 100
     print(f"  또래 평균 의료비: ${peer_mean:,.0f} (약 {won(peer_mean)})")
