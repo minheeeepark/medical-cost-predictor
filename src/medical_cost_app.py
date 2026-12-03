@@ -142,8 +142,15 @@ def feature_compare(bundle, profile):
 
     years = read_number("  의료비를 대비해 모을 기간 (년, 1~30): ", 1, 30, integer=True)
     buffer = read_choice("  여유 비율 (1=10%, 2=20%, 3=30%): ", {"1": 0.1, "2": 0.2, "3": 0.3})
-    total = cost * years * (1 + buffer)
+    # 해마다 나이가 한 살씩 늘어난다고 보고 연도별 예상 의료비를 더한다.
+    # 학습 데이터의 최대 나이가 64세이므로 64세를 넘는 해는 64세 기준으로 계산한다.
+    yearly = [predict(bundle["model"], profile, age=min(profile["age"] + i, 64)) for i in range(years)]
+    total = sum(yearly) * (1 + buffer)
     monthly = total / (years * 12)
+    last_age = profile["age"] + years - 1
+    print(f"  연도별 예상 의료비: {profile['age']}세 ${yearly[0]:,.0f} → {last_age}세 ${yearly[-1]:,.0f}")
+    if last_age > 64:
+        print("  ※ 학습 데이터 범위(64세)를 넘는 해는 64세 기준으로 계산했습니다.")
     print(f"  {years}년 동안 필요한 의료비(여유 {buffer:.0%} 포함): 약 {won(total)}")
     print(f"  → 매달 약 {won(monthly)}씩 적립하면 됩니다.")
 
