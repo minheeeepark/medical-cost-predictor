@@ -76,9 +76,15 @@ def main():
         "GradientBoosting": GradientBoostingRegressor(random_state=RANDOM_STATE),
     }
     print("\n[1단계] 알고리즘 비교 (5-겹 교차검증 R², 기본 설정)")
+    comparison = []
     for name, reg in candidates.items():
         scores = cross_val_score(build_pipeline(reg), X_train, y_train, cv=cv, scoring="r2")
-        print(f"  {name:<17} R² = {scores.mean():.3f} (±{scores.std():.3f})")
+        comparison.append({"모델": name, "평균 R²": scores.mean(), "표준편차": scores.std()})
+    comparison_table = pd.DataFrame(comparison)
+    print(comparison_table.to_string(
+        index=False,
+        formatters={"평균 R²": "{:.3f}".format, "표준편차": "{:.3f}".format},
+    ))
 
     # 2단계: 후보별 하이퍼파라미터 튜닝
     grids = {
