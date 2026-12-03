@@ -53,7 +53,7 @@ def explore(df):
     outliers = df[iso.predict(check) == -1]
     print(f"  이상치 후보 {len(outliers)}명: 흡연자 {int((outliers['smoker'] == 'yes').sum())}명, "
           f"평균 BMI {outliers['bmi'].mean():.1f}, 평균 의료비 ${outliers['charges'].mean():,.0f}")
-    print("  → 입력 오류가 아니라 '흡연 + 고도비만' 같은 실제 고위험군이므로 제거하지 않고 학습에 사용")
+    print("  → 입력 오류로 볼 근거가 없는 고위험군이므로 제거하지 않고 학습에 사용")
 
 
 def build_pipeline(regressor):
@@ -94,6 +94,21 @@ def main():
         formatters={"평균 R²": "{:.3f}".format, "표준편차": "{:.3f}".format},
     ))
 
+    # 파생 변수 효과 확인: 원래 피처 6개만 쓴 Ridge(alpha=3)와 비교
+    base_X = X_train[["age", "bmi", "children", "sex", "smoker", "region"]]
+    base_pipe = Pipeline([
+        ("preprocess", ColumnTransformer([
+            ("num", StandardScaler(), ["age", "bmi", "children"]),
+            ("cat", OneHotEncoder(drop="if_binary", handle_unknown="ignore"), ["sex", "smoker", "region"]),
+        ])),
+        ("model", Ridge(alpha=3)),
+    ])
+    base_r2 = cross_val_score(base_pipe, base_X, y_train, cv=cv, scoring="r2").mean()
+    with_r2 = cross_val_score(build_pipeline(Ridge(alpha=3)), X_train, y_train, cv=cv, scoring="r2").mean()
+    print("\n[파생 변수 효과] Ridge(alpha=3) 5-fold 교차검증 R²")
+    print(f"  원래 피처 6개만 사용: {base_r2:.3f}")
+    print(f"  파생 변수 3개 추가  : {with_r2:.3f}")
+
     # Ridge alpha를 GridSearchCV로 튜닝하고 최적 모델을 테스트 데이터에서 평가
     print("\n[2단계] Ridge alpha 튜닝 (GridSearchCV, 5-fold)")
     search = GridSearchCV(
@@ -115,6 +130,13 @@ def main():
     print(f"  R² : {test_r2:.3f}")
     print(f"  MAE: ${test_mae:,.2f}")
 
+    # 학습된 계수 확인 (수치형 피처는 표준화된 값 기준)
+    names = model.named_steps["preprocess"].get_feature_names_out()
+    coefs = pd.Series(model.named_steps["model"].coef_, index=names)
+    print("\n[Ridge 계수] (수치형은 표준화 기준, 절댓값 큰 순)")
+    for name, value in coefs.reindex(coefs.abs().sort_values(ascending=False).index).items():
+        print(f"  {name.split('__')[-1]:<20} {value:+,.0f}")
+
     # 최적 모델과 평가 결과, 앱에서 사용할 참고 데이터를 저장
     bundle = {
         "model": model,
@@ -124,6 +146,9 @@ def main():
         "test_r2": float(test_r2),
         "test_mae": float(test_mae),
         "reference": df[["age", "sex", "bmi", "smoker", "charges"]],
+        "cv_comparison": comparison,
+        "test_actual": y_test.to_numpy(),
+        "test_pred": pred,
     }
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(bundle, MODEL_PATH)

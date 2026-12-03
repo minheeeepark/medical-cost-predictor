@@ -23,6 +23,7 @@ pip install -r requirements.txt
 cd src
 python medical_cost_model.py   # 모델 학습 후 models/medical_cost_model.joblib 저장
 python medical_cost_app.py     # 프로그램 실행
+python make_figures.py         # (선택) 보고서 그림 3개를 figures/ 폴더에 저장
 ```
 
 ## 파일 구성
@@ -31,6 +32,8 @@ dataset/insurance.csv        학습 데이터
 src/features.py              파생 변수 함수 (모델 코드와 앱이 함께 사용)
 src/medical_cost_model.py    모델 생성 코드
 src/medical_cost_app.py      응용 SW (CLI)
+src/make_figures.py          보고서 그림 생성 코드
+figures/                     보고서에 사용한 그림
 models/                      학습된 모델 저장 위치 (실행 시 생성)
 ```
 
